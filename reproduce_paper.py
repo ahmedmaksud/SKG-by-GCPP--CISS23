@@ -399,7 +399,7 @@ def phase_nonrecip(cfg, workers):
 # ----------------------------------------------------------------------------
 def build_config(preset):
     if preset == "full":
-        return dict(R=1000, n_init=5, iters=200, preset=preset)
+        return dict(R=10000, n_init=5, iters=200, preset=preset)
     if preset == "quick":
         return dict(R=120, n_init=5, iters=150, preset=preset)
     if preset == "smoke":
@@ -416,9 +416,13 @@ def main():
     ap.add_argument("--only", nargs="+", default=["all"],
                     help="subset of: " + ", ".join(ALL_PHASES) + ", or 'all'")
     ap.add_argument("--workers", type=int, default=os.cpu_count())
+    ap.add_argument("--R", type=int, default=None,
+                    help="override the preset's realizations per SNR point")
     args = ap.parse_args()
 
     cfg = build_config(args.preset)
+    if args.R is not None:
+        cfg["R"] = args.R
     want = set(ALL_PHASES if "all" in args.only else args.only)
     print(f"preset={cfg['preset']}  R={cfg['R']}  workers={args.workers}  "
           f"n_A={N_A} n_B={N_B} m_A={M_A} m_B={M_B}  SNR={SNR_DB[0]:.0f}..{SNR_DB[-1]:.0f} dB",

@@ -8,7 +8,7 @@ Code for the paper:
 
 <p align="center">
   <img src="results/fig_U1_errors.jpg" alt="Estimation error of U1 before and after refinement" width="500"><br>
-  <sub><b>Alice's estimate of the pre-processing matrix, before and after the least-squares refinement, over an SNR sweep.</b> Each split violin pools the element-wise squared error over 1000 realizations; the refinement shifts the distribution down and the error falls by about two decades per 20 dB.</sub>
+  <sub><b>Alice's estimate of the pre-processing matrix, before and after the least-squares refinement, over an SNR sweep.</b> Each split violin pools the element-wise squared error over 10000 realizations; the refinement shifts the distribution down and the error falls by about two decades per 20 dB.</sub>
 </p>
 
 **Key result:** The paper defines **generalized channel probing (GCP)** and **generalized
@@ -21,7 +21,7 @@ reciprocal. GPP then lets Bob publicly superimpose a random matrix $\mathbf U=[\
 secret vectors $\mathrm{vec}(\hat{\mathbf U})$ and $\mathrm{vec}(\mathbf U)$ with no loss of
 SKC-DoF. The simulation evaluates how well Alice recovers $\mathbf U$.
 
-At the paper's operating point ($n_A=8$, $n_B=2$, $m_A=128$, $m_B=4$, 1000 realizations per SNR),
+At the paper's operating point ($n_A=8$, $n_B=2$, $m_A=128$, $m_B=4$, 10000 realizations per SNR),
 the reproduced median squared error of Alice's estimate falls by roughly two decades over the
 20 dB to 40 dB sweep: for $\hat{\mathbf U}_1$ the median $\log_{10}|\hat u_1-u_1|^2$ goes from
 $-0.5$ to $-2.4$ before refinement and from $-0.9$ to $-2.9$ after it, so the refinement buys
@@ -117,7 +117,7 @@ the equations above.
 ## Results
 
 All figures are produced by `reproduce_paper.py` at the paper's setting $n_A=8,\ n_B=2,\ m_A=128,\
-m_B=4$ with 1000 realizations per SNR point.
+m_B=4$ with 10000 realizations per SNR point (ten times the paper's 1000, for smoother distributions).
 
 <table>
 <tr>
@@ -160,9 +160,11 @@ python reproduce_paper.py
 
 | preset  | realizations / SNR point | refinement iters | approx. runtime (20 cores) |
 |---------|--------------------------|------------------|----------------------------|
-| `full`  | 1000                     | 200              | ~30 s                      |
+| `full`  | 10000                    | 200              | ~2.5 min                   |
 | `quick` | 120                      | 150              | a few seconds              |
 | `smoke` | 12                       | 40               | ~4 s                       |
+
+Use `--R N` to override the realizations per point (e.g. `--R 1000` for the paper's count).
 
 Useful flags:
 
