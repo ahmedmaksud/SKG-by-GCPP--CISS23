@@ -2,15 +2,11 @@
 """
 Reproduces the simulation figures of
 
-  Hua & Maksud, "Secret Key Generation from MIMO Channel With or Without
-  Reciprocity," Proc. IEEE CISS 2023, pp. 1-6.
+  Hua & Maksud, "Secret Key Generation from MIMO Channel With or Without Reciprocity," Proc. IEEE CISS 2023, pp. 1-6.
 
-Alice and Bob probe a MIMO channel (generalized channel probing); Bob then
-superimposes a random matrix U = [U0, U1, U2] onto his transmissions
-(generalized pre-processing) and Alice estimates it. The driver sweeps the
-SNR and, over many independent realizations, records the element-wise squared
-error of Alice's estimate of U, before and after the gradient (LS) refinement,
-for both the reciprocal and the non-reciprocal channel.
+Alice and Bob probe a MIMO channel (generalized channel probing);
+Bob then superimposes a random matrix U = [U0, U1, U2] onto his transmissions (generalized pre-processing) and Alice estimates it.
+The driver sweeps the SNR and, over many independent realizations, records the element-wise squared error of Alice's estimate of U, before and after the gradient (LS) refinement, for both the reciprocal and the non-reciprocal channel.
 
   recip     -> fig_U0_errors.jpg          errors in U0  (paper Fig. 2)
                fig_U1_errors.jpg          errors in U1  (paper Fig. 3)
@@ -19,11 +15,9 @@ for both the reciprocal and the non-reciprocal channel.
                fig_U1_errors_thresholded.jpg   U1 after thresholding (paper Fig. 6)
   nonrecip  -> fig_Utau_errors.jpg        errors in U_tau (paper Fig. 7)
 
-The estimation core (bisection solver, closed-form H/U1/U2) is the unchanged
-lib/find_sol_grad.py; the driver adds the measurement noise, the LS refinement
-(paper eqs. 20-22, 30-31), the non-reciprocal U_tau estimator (paper eq. 35)
-and the plotting. All randomness is per-task seeded so results do not depend on
-the worker count.
+The estimation core (bisection solver, closed-form H/U1/U2) is the lib/find_sol_grad.py;
+the driver adds the measurement noise, the LS refinement (paper eqs. 20-22, 30-31), the non-reciprocal U_tau estimator (paper eq. 35) and the plotting.
+All randomness is per-task seeded so results do not depend on the worker count.
 
     python reproduce_paper.py                 # paper fidelity (default)
     python reproduce_paper.py --preset quick  # fewer realizations, ~1 min
@@ -65,18 +59,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS_DIR = os.path.join(HERE, "results")
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
-# antenna / probing dimensions (paper Sec. V)
+# antenna / probing dimensions
 N_A, N_B, M_A, M_B = 8, 2, 128, 4
-SNR_DB = np.linspace(20.0, 40.0, 7)          # 20 .. 40 dB, 7 points
-N_U = N_B * (M_A + M_B - N_B)                # entries of U
-LAM_THRESH = 1.5                             # acceptance threshold on ||U||^2/n_U
+SNR_DB = np.linspace(20.0, 40.0, 7)  # 20 .. 40 dB, 7 points
+N_U = N_B * (M_A + M_B - N_B)  # entries of U
+LAM_THRESH = 1.5  # acceptance threshold on ||U||^2/n_U
 
 BASE_SEED = 20230501
 OFF = {"recip": 0, "nonrecip": 5_000_000}
 
 # split-violin colours: before = light, after = dark (paper Figs. 2-4)
 C_BEFORE, C_AFTER = "#a9cce3", "#1f6aa5"
-PLOT_MAX = 12000                             # subsample per group for the KDE
+PLOT_MAX = 12000  # subsample per group for the KDE
 
 
 def herm(A):
@@ -94,7 +88,7 @@ def data_recip(P, n_A=N_A, n_B=N_B, m_A=M_A, m_B=M_B):
     W_A = fg.NCgen_H(n_A, m_B, 1.0 / P)
     W_B = fg.NCgen_H(n_B, m_A, 1.0 / P)
     Alice = [X_A, X_B_prime, Y_A + W_A, Y_B_prime + W_B]
-    return Alice, [We[5], We[6], We[7]]          # Alice's view, [U0, U1, U2]
+    return Alice, [We[5], We[6], We[7]]  # Alice's view, [U0, U1, U2]
 
 
 def estimate_before(Alice, n_B, n_init):
@@ -115,7 +109,7 @@ def estimate_before(Alice, n_B, n_init):
             cands.append(Y_Bp_a - T2)
     best, best_norm = None, np.inf
     for U0 in fg.NCget_unik(cands):
-        pt = fg.NCget_HU(Alice, U0)              # [H, U0, U1, U2]
+        pt = fg.NCget_HU(Alice, U0)  # [H, U0, U1, U2]
         nrm = fg.NCget_Fnorm(pt[1]) + fg.NCget_Fnorm(pt[2]) + fg.NCget_Fnorm(pt[3])
         if np.isfinite(nrm) and nrm < best_norm:
             best, best_norm = pt, nrm
@@ -135,7 +129,9 @@ def refine(Alice, pt, n_B, iters):
 
     def ls_U(H):
         HhH = herm(H) @ H
-        U0 = np.linalg.inv(HhH + I) @ (-herm(H) @ (YA_a - H @ XBp_a) + (YBp_a - H.T @ Xa_a))
+        U0 = np.linalg.inv(HhH + I) @ (
+            -herm(H) @ (YA_a - H @ XBp_a) + (YBp_a - H.T @ Xa_a)
+        )
         U1 = YBp_b - H.T @ Xa_b
         U2 = XBp_b - np.linalg.inv(HhH) @ herm(H) @ YA_b
         return U0, U1, U2
@@ -148,7 +144,9 @@ def refine(Alice, pt, n_B, iters):
 
     def cost(H, U0, U1, U2):
         U02, U01 = np.hstack((U0, U2)), np.hstack((U0, U1))
-        return fg.NCget_Fnorm(Y_A - H @ (X_Bp - U02)) + fg.NCget_Fnorm(Y_Bp - H.T @ X_A - U01)
+        return fg.NCget_Fnorm(Y_A - H @ (X_Bp - U02)) + fg.NCget_Fnorm(
+            Y_Bp - H.T @ X_A - U01
+        )
 
     H = pt[0]
     U0, U1, U2 = ls_U(H)
@@ -186,9 +184,12 @@ def w_recip(task):
     pa = refine(Alice, pb, N_B, iters)
     lam = (fg.NCget_Fnorm(pb[1]) + fg.NCget_Fnorm(pb[2]) + fg.NCget_Fnorm(pb[3])) / N_U
     return (
-        _sqerr(pb[1], U[0]), _sqerr(pa[1], U[0]),
-        _sqerr(pb[2], U[1]), _sqerr(pa[2], U[1]),
-        _sqerr(pb[3], U[2]), _sqerr(pa[3], U[2]),
+        _sqerr(pb[1], U[0]),
+        _sqerr(pa[1], U[0]),
+        _sqerr(pb[2], U[1]),
+        _sqerr(pa[2], U[1]),
+        _sqerr(pb[3], U[2]),
+        _sqerr(pa[3], U[2]),
         float(lam),
     )
 
@@ -197,14 +198,14 @@ def w_recip(task):
 # non-reciprocal channel (|rho| < 1): estimate U_tau  (paper eq. 35)
 # ----------------------------------------------------------------------------
 def data_nonrecip(P, n_A=N_A, n_B=N_B, m_A=M_A, m_B=M_B):
-    H_BA = fg.NCgen_H(n_B, n_A, 1.0)             # independent of H_AB
+    H_BA = fg.NCgen_H(n_B, n_A, 1.0)  # independent of H_AB
     X_A = fg.NCgen_H(n_A, m_A, 1.0)
     W_B = fg.NCgen_H(n_B, m_A, 1.0 / P)
     U_0 = fg.NCgen_H(n_B, n_B, 1.0)
     U_1 = fg.NCgen_H(n_B, m_A - n_B, 1.0)
     Y_B_prime = H_BA @ X_A + W_B + np.hstack((U_0, U_1))
-    U_gamma = np.hstack((U_0, U_1))[:, :n_A]     # public part
-    U_tau = U_1[:, n_A - n_B:]                   # last m_A-n_A columns of U1
+    U_gamma = np.hstack((U_0, U_1))[:, :n_A]  # public part
+    U_tau = U_1[:, n_A - n_B :]  # last m_A-n_A columns of U1
     return X_A, Y_B_prime, U_gamma, U_tau
 
 
@@ -214,10 +215,12 @@ def est_U_tau(X_A, Y_B_prime, U_gamma, n_A):
     Xg, Xt = X_A[:, :n_A], X_A[:, n_A:]
     Yg, Yt = Y_B_prime[:, :n_A], Y_B_prime[:, n_A:]
     T1 = (Yg - U_gamma) @ herm(Xg) + Yt @ herm(Xt)
-    M = np.vstack((
-        np.hstack((X_A @ herm(X_A), Xt)),
-        np.hstack((herm(Xt), np.identity(m_A - n_A))),
-    ))
+    M = np.vstack(
+        (
+            np.hstack((X_A @ herm(X_A), Xt)),
+            np.hstack((herm(Xt), np.identity(m_A - n_A))),
+        )
+    )
     sol = np.hstack((T1, Yt)) @ np.linalg.inv(M)
     return sol[:, n_A:]
 
@@ -236,7 +239,9 @@ def prun(worker, tasks, workers, desc):
     out = []
     if workers and workers > 1 and len(tasks) > 1:
         with ProcessPoolExecutor(max_workers=min(workers, len(tasks))) as ex:
-            for r in tqdm(ex.map(worker, tasks), total=len(tasks), desc=desc, leave=False):
+            for r in tqdm(
+                ex.map(worker, tasks), total=len(tasks), desc=desc, leave=False
+            ):
                 out.append(r)
     else:
         for t in tqdm(tasks, desc=desc, leave=False):
@@ -264,26 +269,52 @@ def plot_split_violin(before, after, mse_before, mse_after, ylabel, title, fname
     labels = _snr_labels()
     vals, snr, stage = [], [], []
     for i, lab in enumerate(labels):
-        for arr, name in ((before[i], "Before LS refinement"), (after[i], "After LS refinement")):
+        for arr, name in (
+            (before[i], "Before LS refinement"),
+            (after[i], "After LS refinement"),
+        ):
             v = np.log10(_sub(arr, rng))
             vals.append(v)
             snr.append(np.full(v.size, lab))
             stage.append(np.full(v.size, name))
-    data = dict(v=np.concatenate(vals), snr=np.concatenate(snr), stage=np.concatenate(stage))
+    data = dict(
+        v=np.concatenate(vals), snr=np.concatenate(snr), stage=np.concatenate(stage)
+    )
 
     plt.figure(figsize=(7, 4.3))
     ax = sns.violinplot(
-        x=data["snr"], y=data["v"], hue=data["stage"],
+        x=data["snr"],
+        y=data["v"],
+        hue=data["stage"],
         hue_order=["Before LS refinement", "After LS refinement"],
-        split=True, density_norm="width", cut=0, inner="quartile",
+        split=True,
+        density_norm="width",
+        cut=0,
+        inner="quartile",
         palette={"Before LS refinement": C_BEFORE, "After LS refinement": C_AFTER},
         linewidth=0.8,
     )
     x = np.arange(len(labels))
-    ax.plot(x - 0.18, np.log10(mse_before), "1", color="red", markersize=11,
-            markeredgewidth=1.6, linestyle="none", label="MSE before LS refinement")
-    ax.plot(x + 0.18, np.log10(mse_after), "2", color="magenta", markersize=11,
-            markeredgewidth=1.6, linestyle="none", label="MSE after LS refinement")
+    ax.plot(
+        x - 0.18,
+        np.log10(mse_before),
+        "1",
+        color="red",
+        markersize=11,
+        markeredgewidth=1.6,
+        linestyle="none",
+        label="MSE before LS refinement",
+    )
+    ax.plot(
+        x + 0.18,
+        np.log10(mse_after),
+        "2",
+        color="magenta",
+        markersize=11,
+        markeredgewidth=1.6,
+        linestyle="none",
+        label="MSE after LS refinement",
+    )
     ax.set_xlabel("SNR (dB)", fontsize=12)
     ax.set_ylabel(ylabel, fontsize=13)
     ax.set_ylim(-6, 1)
@@ -303,11 +334,24 @@ def plot_single_violin(errs, mse, ylabel, title, fname):
         snr.append(np.full(v.size, lab))
     plt.figure(figsize=(7, 4.3))
     ax = sns.violinplot(
-        x=np.concatenate(snr), y=np.concatenate(vals),
-        density_norm="width", cut=0, inner="quartile", color=C_BEFORE, linewidth=0.8,
+        x=np.concatenate(snr),
+        y=np.concatenate(vals),
+        density_norm="width",
+        cut=0,
+        inner="quartile",
+        color=C_BEFORE,
+        linewidth=0.8,
     )
-    ax.plot(np.arange(len(labels)), np.log10(mse), "x", color="red",
-            markersize=8, markeredgewidth=1.8, linestyle="none", label="MSE")
+    ax.plot(
+        np.arange(len(labels)),
+        np.log10(mse),
+        "x",
+        color="red",
+        markersize=8,
+        markeredgewidth=1.8,
+        linestyle="none",
+        label="MSE",
+    )
     ax.set_xlabel("SNR (dB)", fontsize=12)
     ax.set_ylabel(ylabel, fontsize=13)
     ax.set_ylim(-6, 1)
@@ -349,9 +393,15 @@ def phase_recip(cfg, workers):
     accept = np.zeros(len(SNR_DB))
     for si, snr in enumerate(SNR_DB):
         P = 10 ** (snr / 10)
-        tasks = [(P, n_init, iters, BASE_SEED + OFF["recip"] + si * 100_000 + ri)
-                 for ri in range(R)]
-        res = [r for r in prun(w_recip, tasks, workers, f"recip {snr:.1f}dB") if r is not None]
+        tasks = [
+            (P, n_init, iters, BASE_SEED + OFF["recip"] + si * 100_000 + ri)
+            for ri in range(R)
+        ]
+        res = [
+            r
+            for r in prun(w_recip, tasks, workers, f"recip {snr:.1f}dB")
+            if r is not None
+        ]
         lam = np.array([r[6] for r in res])
         keep = lam < LAM_THRESH
         accept[si] = 100.0 * np.mean(keep) if len(res) else 0.0
@@ -367,20 +417,43 @@ def phase_recip(cfg, workers):
 
     np.save(os.path.join(RESULTS_DIR, "accept_pct.npy"), accept)
     np.save(os.path.join(RESULTS_DIR, "snr_db.npy"), SNR_DB)
-    plot_split_violin(u0b, u0a, _mse(u0b), _mse(u0a),
-                      r"$\log_{10}(|\hat{u}_0-u_0|^2)$",
-                      r"Squared estimation errors in the elements of $U_0$", "fig_U0_errors.jpg")
-    plot_split_violin(u1b, u1a, _mse(u1b), _mse(u1a),
-                      r"$\log_{10}(|\hat{u}_1-u_1|^2)$",
-                      r"Squared estimation errors in the elements of $U_1$", "fig_U1_errors.jpg")
-    plot_split_violin(u2b, u2a, _mse(u2b), _mse(u2a),
-                      r"$\log_{10}(|\hat{u}_2-u_2|^2)$",
-                      r"Squared estimation errors in the elements of $U_2$", "fig_U2_errors.jpg")
+    plot_split_violin(
+        u0b,
+        u0a,
+        _mse(u0b),
+        _mse(u0a),
+        r"$\log_{10}(|\hat{u}_0-u_0|^2)$",
+        r"Squared estimation errors in the elements of $U_0$",
+        "fig_U0_errors.jpg",
+    )
+    plot_split_violin(
+        u1b,
+        u1a,
+        _mse(u1b),
+        _mse(u1a),
+        r"$\log_{10}(|\hat{u}_1-u_1|^2)$",
+        r"Squared estimation errors in the elements of $U_1$",
+        "fig_U1_errors.jpg",
+    )
+    plot_split_violin(
+        u2b,
+        u2a,
+        _mse(u2b),
+        _mse(u2a),
+        r"$\log_{10}(|\hat{u}_2-u_2|^2)$",
+        r"Squared estimation errors in the elements of $U_2$",
+        "fig_U2_errors.jpg",
+    )
     plot_accept(accept, "fig_accept_pct.jpg")
-    plot_split_violin(u1b_th, u1a_th, _mse(u1b_th), _mse(u1a_th),
-                      r"$\log_{10}(|\hat{u}_1-u_1|^2)$",
-                      r"Errors in the elements of $U_1$ with thresholding",
-                      "fig_U1_errors_thresholded.jpg")
+    plot_split_violin(
+        u1b_th,
+        u1a_th,
+        _mse(u1b_th),
+        _mse(u1a_th),
+        r"$\log_{10}(|\hat{u}_1-u_1|^2)$",
+        r"Errors in the elements of $U_1$ with thresholding",
+        "fig_U1_errors_thresholded.jpg",
+    )
 
 
 def phase_nonrecip(cfg, workers):
@@ -388,12 +461,18 @@ def phase_nonrecip(cfg, workers):
     errs = [[] for _ in SNR_DB]
     for si, snr in enumerate(SNR_DB):
         P = 10 ** (snr / 10)
-        tasks = [(P, BASE_SEED + OFF["nonrecip"] + si * 100_000 + ri) for ri in range(R)]
+        tasks = [
+            (P, BASE_SEED + OFF["nonrecip"] + si * 100_000 + ri) for ri in range(R)
+        ]
         res = prun(w_nonrecip, tasks, workers, f"nonrecip {snr:.1f}dB")
         errs[si] = np.concatenate(res)
-    plot_single_violin(errs, _mse(errs),
-                       r"$\log_{10}(|\hat{u}_\tau-u_\tau|^2)$",
-                       r"Squared estimation errors in the elements of $U_\tau$", "fig_Utau_errors.jpg")
+    plot_single_violin(
+        errs,
+        _mse(errs),
+        r"$\log_{10}(|\hat{u}_\tau-u_\tau|^2)$",
+        r"Squared estimation errors in the elements of $U_\tau$",
+        "fig_Utau_errors.jpg",
+    )
 
 
 # ----------------------------------------------------------------------------
@@ -411,22 +490,34 @@ ALL_PHASES = ["recip", "nonrecip"]
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Reproduce the CISS'23 GCPP simulation figures.")
+    ap = argparse.ArgumentParser(
+        description="Reproduce the CISS'23 GCPP simulation figures."
+    )
     ap.add_argument("--preset", choices=["full", "quick", "smoke"], default="full")
-    ap.add_argument("--only", nargs="+", default=["all"],
-                    help="subset of: " + ", ".join(ALL_PHASES) + ", or 'all'")
+    ap.add_argument(
+        "--only",
+        nargs="+",
+        default=["all"],
+        help="subset of: " + ", ".join(ALL_PHASES) + ", or 'all'",
+    )
     ap.add_argument("--workers", type=int, default=os.cpu_count())
-    ap.add_argument("--R", type=int, default=None,
-                    help="override the preset's realizations per SNR point")
+    ap.add_argument(
+        "--R",
+        type=int,
+        default=None,
+        help="override the preset's realizations per SNR point",
+    )
     args = ap.parse_args()
 
     cfg = build_config(args.preset)
     if args.R is not None:
         cfg["R"] = args.R
     want = set(ALL_PHASES if "all" in args.only else args.only)
-    print(f"preset={cfg['preset']}  R={cfg['R']}  workers={args.workers}  "
-          f"n_A={N_A} n_B={N_B} m_A={M_A} m_B={M_B}  SNR={SNR_DB[0]:.0f}..{SNR_DB[-1]:.0f} dB",
-          flush=True)
+    print(
+        f"preset={cfg['preset']}  R={cfg['R']}  workers={args.workers}  "
+        f"n_A={N_A} n_B={N_B} m_A={M_A} m_B={M_B}  SNR={SNR_DB[0]:.0f}..{SNR_DB[-1]:.0f} dB",
+        flush=True,
+    )
 
     t0 = time.time()
     if "recip" in want:
@@ -435,7 +526,10 @@ def main():
     if "nonrecip" in want:
         print("[nonrecip] estimating U_tau over the SNR sweep", flush=True)
         phase_nonrecip(cfg, args.workers)
-    print(f"done in {time.time() - t0:.0f}s  ->  {os.path.relpath(RESULTS_DIR, HERE)}/", flush=True)
+    print(
+        f"done in {time.time() - t0:.0f}s  ->  {os.path.relpath(RESULTS_DIR, HERE)}/",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

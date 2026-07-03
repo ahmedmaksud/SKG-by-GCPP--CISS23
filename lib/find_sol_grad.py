@@ -1,6 +1,5 @@
 import numpy as np
 
-
 test_tol = 1e-6
 conv_tol = 1e-18
 iter_lim = 1e3
@@ -13,9 +12,9 @@ iter_lim = 1e3
 
 
 def NCgen_H(n_A, n_B, P):
-    a = np.random.normal(0, np.sqrt(P/2), (n_A, n_B))
-    b = np.random.normal(0, np.sqrt(P/2), (n_A, n_B))
-    return a + 1j*b
+    a = np.random.normal(0, np.sqrt(P / 2), (n_A, n_B))
+    b = np.random.normal(0, np.sqrt(P / 2), (n_A, n_B))
+    return a + 1j * b
 
 
 def NCherm(A):
@@ -48,7 +47,7 @@ def NCget_unik(U_data):
 def NCget_com_data(n_A, n_B, m_A, m_B, Pw):
 
     if n_A < n_B or m_A < n_A or m_B < n_B:
-        raise Exception('n_A should not be less than n_B')
+        raise Exception("n_A should not be less than n_B")
 
     H = NCgen_H(n_A, n_B, 1)
     H_AB = H
@@ -61,8 +60,8 @@ def NCget_com_data(n_A, n_B, m_A, m_B, Pw):
     Y_B = H_BA @ X_A  # plus noise
 
     U_0 = NCgen_H(n_B, n_B, Pw)
-    U_1 = NCgen_H(n_B, m_A-n_B, Pw)
-    U_2 = NCgen_H(n_B, m_B-n_B, Pw)
+    U_1 = NCgen_H(n_B, m_A - n_B, Pw)
+    U_2 = NCgen_H(n_B, m_B - n_B, Pw)
 
     U_01 = np.hstack((U_0, U_1))
     U_02 = np.hstack((U_0, U_2))
@@ -70,8 +69,18 @@ def NCget_com_data(n_A, n_B, m_A, m_B, Pw):
     X_B_prime = X_B + U_02
     Y_B_prime = Y_B + U_01
 
-    return [X_A, X_B_prime, Y_A, Y_B_prime],\
-           [H, X_A, X_B, Y_A, Y_B, U_0, U_1, U_2, X_B_prime, Y_B_prime]
+    return [X_A, X_B_prime, Y_A, Y_B_prime], [
+        H,
+        X_A,
+        X_B,
+        Y_A,
+        Y_B,
+        U_0,
+        U_1,
+        U_2,
+        X_B_prime,
+        Y_B_prime,
+    ]
 
 
 def NCget_HU(Alice, U_0_init):
@@ -88,8 +97,9 @@ def NCget_HU(Alice, U_0_init):
 
     H_hat = Y_A_alpha @ (np.linalg.inv(X_B_alpha_prime - U_0_init))
     U_1_hat = Y_B_beta_prime - H_hat.T @ X_A_beta
-    U_2_hat = X_B_beta_prime - \
-        np.linalg.inv(NCherm(H_hat) @ H_hat) @ NCherm(H_hat) @ Y_A_beta
+    U_2_hat = (
+        X_B_beta_prime - np.linalg.inv(NCherm(H_hat) @ H_hat) @ NCherm(H_hat) @ Y_A_beta
+    )
 
     return [H_hat, U_0_init, U_1_hat, U_2_hat]
 
@@ -114,15 +124,15 @@ def NCget_grad(Alice, init_point):
 
     temp1 = (Y_A - H @ (X_B_prime - U_02)) @ NCherm(X_B_prime - U_02)
     temp2 = ((Y_B_prime - H.T @ X_A - U_01) @ NCherm(X_A)).T
-    d_JH = - 2*temp1 - 2*temp2
+    d_JH = -2 * temp1 - 2 * temp2
 
     temp3 = NCherm(H) @ (Y_A_alpha - H @ (X_B_alpha_prime - U_0))
     temp4 = Y_B_alpha_prime - H.T @ X_A_alpha - U_0
-    d_JU0 = 2*temp3 - 2*temp4
+    d_JU0 = 2 * temp3 - 2 * temp4
 
-    d_JU1 = -2*(Y_B_beta_prime - H.T @ X_A_beta - U_1)
+    d_JU1 = -2 * (Y_B_beta_prime - H.T @ X_A_beta - U_1)
 
-    d_JU2 = 2*NCherm(H) @ (Y_A_beta - H @ (X_B_beta_prime - U_2))
+    d_JU2 = 2 * NCherm(H) @ (Y_A_beta - H @ (X_B_beta_prime - U_2))
 
     return NCget_Fnorm(d_JH), NCget_Fnorm(d_JU0), NCget_Fnorm(d_JU1), NCget_Fnorm(d_JU2)
 
@@ -152,8 +162,9 @@ def NCcheck_U(Alice, U_0):
     check_1 = NCcheck_T(Alice, T1, T2)
     check_2 = NCcheck_Ugrad(Alice, U_0)
 
-    temp2 = (X_B_alpha_prime - U_0).T @ (Y_B_alpha_prime - U_0) -\
-        Y_A_alpha.T @ X_A_alpha
+    temp2 = (X_B_alpha_prime - U_0).T @ (
+        Y_B_alpha_prime - U_0
+    ) - Y_A_alpha.T @ X_A_alpha
 
     if (check_1 and check_2) and NCget_Fnorm(temp2) < test_tol:
         # print('perfect U_0')
@@ -175,8 +186,7 @@ def NCcheck_T(Alice, T1, T2):
     Z = Y_A_alpha.T @ X_A_alpha
     Y = X_B_alpha_prime - Y_B_alpha_prime
 
-    if NCget_Fnorm(T1 - T2 - Y) < test_tol and\
-            NCget_Fnorm(T1.T @ T2 - Z) < test_tol:
+    if NCget_Fnorm(T1 - T2 - Y) < test_tol and NCget_Fnorm(T1.T @ T2 - Z) < test_tol:
         # print('T satisfies')
         return True
     else:
@@ -189,8 +199,8 @@ def NCbsect_T1_linear(T1, Y, Z):
     while 1:
         T2_a = np.linalg.inv(T1.T) @ Z
         T2_b = T1 - Y
-        T2 = 0.5*(T2_a + T2_b)
-        T1 = (T2 + Y)
+        T2 = 0.5 * (T2_a + T2_b)
+        T1 = T2 + Y
         ll = NCget_Fnorm(T2_a - T2_b)
         # print(ll)
         if ll < conv_tol:
@@ -207,7 +217,7 @@ def NCbsect_T1_nonlinear(T1, Y, Z):
     while 1:
         T2_a = np.linalg.inv(T1.T) @ Z
         T2_b = T1 - Y
-        T2 = 0.5*(T2_a + T2_b)
+        T2 = 0.5 * (T2_a + T2_b)
         T1 = (Z @ np.linalg.inv(T2)).T
         ll = NCget_Fnorm(T2_a - T2_b)
         # print(ll)
@@ -225,7 +235,7 @@ def NCbsect_T2_linear(T2, Y, Z):
     while 1:
         T1_a = (Z @ np.linalg.inv(T2)).T
         T1_b = T2 + Y
-        T1 = 0.5*(T1_a + T1_b)
+        T1 = 0.5 * (T1_a + T1_b)
         T2 = T1 - Y
         ll = NCget_Fnorm(T1_a - T1_b)
         # print(ll)
@@ -243,7 +253,7 @@ def NCbsect_T2_nonlinear(T2, Y, Z):
     while 1:
         T1_a = (Z @ np.linalg.inv(T2)).T
         T1_b = T2 + Y
-        T1 = 0.5*(T1_a + T1_b)
+        T1 = 0.5 * (T1_a + T1_b)
         T2 = np.linalg.inv(T1.T) @ Z
         ll = NCget_Fnorm(T1_a - T1_b)
         # print(ll)
@@ -295,9 +305,9 @@ def NCmain1(n_A, m_A, n_B, m_B, Pw, R):
     X_A, X_B_prime, Y_A, Y_B_prime = Alice
     Y_B_alpha_prime = Y_B_prime[:, :n_B]
     if not NCcheck_U(Alice, U_0):
-        raise Exception('Original U_0 does not satisfy')
+        raise Exception("Original U_0 does not satisfy")
     if not NCcheck_Ugrad(Alice, U_0):
-        raise Exception('Original U_0 does not satisfy')
+        raise Exception("Original U_0 does not satisfy")
 
     U_data_raw = []
     for i in range(R):
@@ -313,12 +323,12 @@ def NCmain1(n_A, m_A, n_B, m_B, Pw, R):
 
     U_unik = NCget_unik(U_data)
 
-    dist = [None]*len(U_unik)
-    powpow = [None]*len(U_unik)
+    dist = [None] * len(U_unik)
+    powpow = [None] * len(U_unik)
     for j, Us in enumerate(U_unik):
         ll = NCget_Fnorm(U_0 - Us)
         dist[j] = ll
-        powpow[j] = NCget_Fnorm(Us)/(n_B*n_B)
+        powpow[j] = NCget_Fnorm(Us) / (n_B * n_B)
 
     temp_powpow = abs(np.array(powpow) - Pw)
     sol = False
