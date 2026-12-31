@@ -14,7 +14,7 @@ GCP lets Alice and Bob each transmit a sequence of random vectors; its secret-ke
 GPP then lets Bob publicly superimpose a random matrix $\mathbf U=[\mathbf U_0,\mathbf U_1,\mathbf U_2]$ onto his transmissions so that Alice and Bob obtain the correlated secret vectors $\mathrm{vec}(\hat{\mathbf U})$ and $\mathrm{vec}(\mathbf U)$ with no loss of SKC-DoF.
 The simulation evaluates how well Alice recovers $\mathbf U$.
 
-At the paper's operating point ($n_A=8$, $n_B=2$, $m_A=128$, $m_B=4$, 10000 realizations per SNR), the reproduced median squared error of Alice's estimate falls by roughly two decades over the 20 dB to 40 dB sweep; for $\hat{\mathbf U}_1$ the median $\log_{10}|\hat u_1-u_1|^2$ goes from $-0.5$ to $-2.4$ before refinement and from $-0.9$ to $-2.9$ after it, so the refinement buys about half a decade at every SNR.
+At the paper's operating point ($`n_A=8`$, $`n_B=2`$, $`m_A=128`$, $`m_B=4`$, 10000 realizations per SNR), the reproduced median squared error of Alice's estimate falls by roughly two decades over the 20 dB to 40 dB sweep; for $`\hat{\mathbf U}_1`$ the median $`\log_{10}|\hat u_1-u_1|^2`$ goes from $`-0.5`$ to $`-2.4`$ before refinement and from $`-0.9`$ to $`-2.9`$ after it, so the refinement buys about half a decade at every SNR.
 For the non-reciprocal channel Alice's closed-form $\hat{\mathbf U}_\tau$ reaches a median of $-3.1$ at 40 dB.
 The detection statistic $\lambda=\tfrac1{n_U}\lVert\hat{\mathbf U}\rVert_F^2$ passes the $\lambda<1.5$ acceptance test in 47% of realizations at 20 dB, rising to 88% at 40 dB (the paper reports a similar trend, reaching about 97% at the top of the sweep).
 
@@ -57,15 +57,15 @@ Alice estimates $\mathbf U$ from the reciprocal-channel relations, writing $\mat
 
 <p align="center">
   <img src="lib/estimation_flowchart.png" alt="Flow chart of Alice's estimation of U for the reciprocal channel" width="640"><br>
-  <sub><b>Estimation of $\mathbf U$ at Alice for $|\rho|=1$ (from the paper slides).</b> An initial $\hat{\mathbf U}_0$ comes from the bisection search on the alpha-block equation (3); the whole $\mathbf U$ is then reconstructed from $\hat{\mathbf U}_0$ and refined.</sub>
+  <sub><b>Estimation of</b> $\mathbf U$ <b>at Alice for</b> $|\rho|=1$ <b>(from the paper slides).</b> An initial $\hat{\mathbf U}_0$ comes from the bisection search on the alpha-block equation (3); the whole $\mathbf U$ is then reconstructed from $\hat{\mathbf U}_0$ and refined.</sub>
 </p>
 
 Reading the chart left to right: the alpha-block quadratic (3) is written as the fixed point $\mathbf T_1^T\mathbf T_2=\mathbf Z,\ \mathbf T_1-\mathbf T_2=\mathbf Y$ and iterated through the two update rules (4) and (5); the right-hand loop runs one iteration, $\mathbf T_1^{(i)}\to(\mathbf T_2^{(i)\prime},\mathbf T_2^{(i)\prime\prime})\to\mathbf T_2^{(i+1)}$, until $\lVert\mathbf T_2^{(i)\prime}-\mathbf T_2^{(i)\prime\prime}\rVert$ is small.
 The resulting $\hat{\mathbf U}_0$ gives $\hat{\mathbf H}$ and then the full $\mathbf U=[\mathbf U_0,\mathbf U_1,\mathbf U_2]$ in closed form, which is finally refined by gradient descent, least squares, or MMSE.
 The same steps in detail:
 
-1. **Initial $\hat{\mathbf U}_0$.** The alpha blocks give the quadratic matrix equation $(\mathbf X_{B,\alpha}'-\hat{\mathbf U}_0)^T(\mathbf Y_{B,\alpha}'-\hat{\mathbf U}_0)=\mathbf Y_{A,\alpha}^T\mathbf X_{A,\alpha}$. With $\mathbf T_1=\mathbf X_{B,\alpha}'-\hat{\mathbf U}_0$ and $\mathbf T_2=\mathbf Y_{B,\alpha}'-\hat{\mathbf U}_0$ this becomes $\mathbf T_1^T\mathbf T_2=\mathbf Z,\ \mathbf T_1-\mathbf T_2=\mathbf Y$, solved by the fixed-point iteration of eq. (28) from several random starts.
-2. **Closed form.** For each $\hat{\mathbf U}_0$, $\hat{\mathbf H}=\mathbf Y_{A,\alpha}(\mathbf X_{B,\alpha}'-\hat{\mathbf U}_0)^{-1}$, then $\hat{\mathbf U}_1,\hat{\mathbf U}_2$ from eqs. (21)-(22). The candidate with the smallest $\lVert\hat{\mathbf U}\rVert_F^2$ is the estimate before refinement.
+1. **Initial $`\hat{\mathbf U}_0`$.** The alpha blocks give the quadratic matrix equation $`(\mathbf X_{B,\alpha}'-\hat{\mathbf U}_0)^T(\mathbf Y_{B,\alpha}'-\hat{\mathbf U}_0)=\mathbf Y_{A,\alpha}^T\mathbf X_{A,\alpha}`$. With $`\mathbf T_1=\mathbf X_{B,\alpha}'-\hat{\mathbf U}_0`$ and $`\mathbf T_2=\mathbf Y_{B,\alpha}'-\hat{\mathbf U}_0`$ this becomes $`\mathbf T_1^T\mathbf T_2=\mathbf Z,\ \mathbf T_1-\mathbf T_2=\mathbf Y`$, solved by the fixed-point iteration of eq. (28) from several random starts.
+2. **Closed form.** For each $`\hat{\mathbf U}_0`$, $`\hat{\mathbf H}=\mathbf Y_{A,\alpha}(\mathbf X_{B,\alpha}'-\hat{\mathbf U}_0)^{-1}`$, then $`\hat{\mathbf U}_1,\hat{\mathbf U}_2`$ from eqs. (21)-(22). The candidate with the smallest $`\lVert\hat{\mathbf U}\rVert_F^2`$ is the estimate before refinement.
 3. **Refinement.** Minimize $J=\lVert\mathbf Y_A-\mathbf H(\mathbf X_B'-[\mathbf U_0,\mathbf U_2])\rVert_F^2+\lVert\mathbf Y_B'-\mathbf H^T\mathbf X_A-[\mathbf U_0,\mathbf U_1]\rVert_F^2$ by gradient descent on $\mathbf H$ (eqs. 30-31) with the LS estimates of $\mathbf U_0,\mathbf U_1,\mathbf U_2$ (eqs. 20-22) recomputed each step.
 4. **Non-reciprocal channel.** When $|\rho|<1$, $\mathbf U_0$ and the first $n_A-n_B$ columns of $\mathbf U_1$ are public; Alice estimates the remaining part $\mathbf U_\tau$ in closed form from the least-squares solution to the $\mathbf B\to\mathbf A$ relations (eq. 35).
 
